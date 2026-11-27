@@ -225,12 +225,6 @@ static void
 cb_rstto_main_window_update_statusbar (GtkWidget *widget,
                                        RsttoMainWindow *window);
 
-static void
-cb_rstto_main_window_play (GtkWidget *widget,
-                           RsttoMainWindow *window);
-static void
-cb_rstto_main_window_pause (GtkWidget *widget,
-                            RsttoMainWindow *window);
 
 static void
 cb_rstto_main_window_toggle_show_toolbar (GtkWidget *widget,
@@ -269,8 +263,8 @@ cb_rstto_main_window_image_viewer_enter_notify_event (GtkWidget *widget,
                                                       GdkEventCrossing *event,
                                                       gpointer user_data);
 static gboolean
-cb_rstto_main_window_image_viewer_scroll_event (GtkWidget *widget,
-                                                GdkEventScroll *event,
+cb_rstto_main_window_image_viewer_button_press_event (GtkWidget *widget,
+                                                      GdkEventButton *event,
                                                 gpointer user_data);
 
 static void
@@ -783,18 +777,11 @@ struct _RsttoMainWindowPrivate
 
     guint t_open_merge_id;
     guint recent_merge_id;
-    guint play_merge_id;
-    guint pause_merge_id;
-    guint toolbar_play_merge_id;
-    guint toolbar_pause_merge_id;
     guint toolbar_fullscreen_merge_id;
     guint toolbar_unfullscreen_merge_id;
 
-    GtkAction *play_action;
-    GtkAction *pause_action;
     GtkAction *recent_action;
 
-    gboolean playing;
 
     gchar *last_copy_folder_uri;
 };
@@ -931,16 +918,9 @@ rstto_main_window_init (RsttoMainWindow *window)
     G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     /* Create mergeid's for adding ui-components */
     window->priv->recent_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
-    window->priv->play_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
-    window->priv->pause_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
-    window->priv->toolbar_play_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
-    window->priv->toolbar_pause_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
     window->priv->toolbar_fullscreen_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
     window->priv->toolbar_unfullscreen_merge_id = gtk_ui_manager_new_merge_id (window->priv->ui_manager);
 
-    /* Create Play/Pause Slideshow actions */
-    window->priv->play_action = gtk_action_new ("play", _("_Play"), _("Play slideshow"), "gtk-media-play");
-    window->priv->pause_action = gtk_action_new ("pause", _("_Pause"), _("Pause slideshow"), "gtk-media-pause");
 
     /* Create Recently used items Action */
     window->priv->recent_action = gtk_recent_action_new_for_manager ("document-open-recent", _("_Recently used"), _("Recently used"),
@@ -965,22 +945,13 @@ rstto_main_window_init (RsttoMainWindow *window)
     gtk_recent_chooser_add_filter (GTK_RECENT_CHOOSER (window->priv->recent_action), recent_filter);
 
     G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    /* Add the same accelerator path to play and pause, so the same kb-shortcut will be used for starting and stopping the slideshow */
-    gtk_action_set_accel_path (window->priv->pause_action, "<Actions>/RsttoWindow/play");
-    gtk_action_set_accel_path (window->priv->play_action, "<Actions>/RsttoWindow/play");
 
-    /* Add the play and pause actions to the actiongroup */
+
     window->priv->action_group = gtk_action_group_new ("RsttoWindow");
-    gtk_action_group_add_action (window->priv->action_group, window->priv->play_action);
-    gtk_action_group_add_action (window->priv->action_group, window->priv->pause_action);
     gtk_action_group_add_action (window->priv->action_group, window->priv->recent_action);
     G_GNUC_END_IGNORE_DEPRECATIONS
 
     /* Connect signal-handlers */
-    g_signal_connect (window->priv->play_action, "activate",
-                      G_CALLBACK (cb_rstto_main_window_play), window);
-    g_signal_connect (window->priv->pause_action, "activate",
-                      G_CALLBACK (cb_rstto_main_window_pause), window);
     g_signal_connect (window->priv->recent_action, "item-activated",
                       G_CALLBACK (cb_rstto_main_window_open_recent), window);
 
@@ -1105,25 +1076,11 @@ rstto_main_window_init (RsttoMainWindow *window)
      */
     G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     gtk_ui_manager_add_ui (window->priv->ui_manager,
-                           window->priv->play_merge_id,
-                           "/main-menu/go-menu/placeholder-slideshow",
-                           "play",
-                           "play",
-                           GTK_UI_MANAGER_MENUITEM,
-                           FALSE);
-    gtk_ui_manager_add_ui (window->priv->ui_manager,
                            window->priv->recent_merge_id,
                            "/main-menu/file-menu/placeholder-open-recent",
                            "document-open-recent",
                            "document-open-recent",
                            GTK_UI_MANAGER_MENUITEM,
-                           FALSE);
-    gtk_ui_manager_add_ui (window->priv->ui_manager,
-                           window->priv->toolbar_play_merge_id,
-                           "/main-toolbar/placeholder-slideshow",
-                           "play",
-                           "play",
-                           GTK_UI_MANAGER_TOOLITEM,
                            FALSE);
     gtk_ui_manager_add_ui (window->priv->ui_manager,
                            window->priv->toolbar_fullscreen_merge_id,
@@ -1242,8 +1199,8 @@ rstto_main_window_init (RsttoMainWindow *window)
                       G_CALLBACK (cb_rstto_main_window_motion_notify_event), window);
     g_signal_connect (window->priv->image_viewer, "enter-notify-event",
                       G_CALLBACK (cb_rstto_main_window_image_viewer_enter_notify_event), window);
-    g_signal_connect (window->priv->image_viewer, "scroll-event",
-                      G_CALLBACK (cb_rstto_main_window_image_viewer_scroll_event), window);
+    g_signal_connect (window->priv->image_viewer, "button-press-event",
+                      G_CALLBACK (cb_rstto_main_window_image_viewer_button_press_event), window);
 
     g_signal_connect (window, "configure-event",
                       G_CALLBACK (cb_rstto_main_window_configure_event), NULL);
@@ -1364,16 +1321,9 @@ key_press_event (GtkWidget *widget,
                 rstto_main_window_select_valid_image (rstto_window, NEXT);
                 break;
             case GDK_KEY_Escape:
-                if (rstto_window->priv->playing)
+                if (!(gdk_window_get_state (gtk_widget_get_window (GTK_WIDGET (window))) & GDK_WINDOW_STATE_FULLSCREEN))
                 {
-                    cb_rstto_main_window_pause (GTK_WIDGET (window), rstto_window);
-                }
-                else
-                {
-                    if (!(gdk_window_get_state (gtk_widget_get_window (GTK_WIDGET (window))) & GDK_WINDOW_STATE_FULLSCREEN))
-                    {
-                        gtk_widget_destroy (GTK_WIDGET (window));
-                    }
+                    gtk_widget_destroy (GTK_WIDGET (window));
                 }
                 break;
         }
@@ -1874,41 +1824,10 @@ rstto_main_window_update_buttons (RsttoMainWindow *window)
             gtk_widget_hide (window->priv->t_bar_s_window);
             rstto_main_activate_file_menu_actions (window, FALSE);
             rstto_main_activate_go_menu_actions (window, FALSE);
-
-            G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-            gtk_action_set_sensitive (window->priv->play_action, FALSE);
-            gtk_action_set_sensitive (window->priv->pause_action, FALSE);
-            G_GNUC_END_IGNORE_DEPRECATIONS
             gtk_widget_set_sensitive (window->priv->forward, FALSE);
             gtk_widget_set_sensitive (window->priv->back, FALSE);
 
-            /* Stop the slideshow if no image is opened */
-            if (window->priv->playing)
-            {
-                G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-                gtk_ui_manager_add_ui (
-                    window->priv->ui_manager,
-                    window->priv->play_merge_id,
-                    "/main-menu/go-menu/placeholder-slideshow",
-                    "play",
-                    "play",
-                    GTK_UI_MANAGER_MENUITEM,
-                    FALSE);
-                gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->pause_merge_id);
 
-                gtk_ui_manager_add_ui (
-                    window->priv->ui_manager,
-                    window->priv->toolbar_play_merge_id,
-                    "/main-toolbar/placeholder-slideshow",
-                    "play",
-                    "play",
-                    GTK_UI_MANAGER_TOOLITEM,
-                    FALSE);
-                gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_pause_merge_id);
-                G_GNUC_END_IGNORE_DEPRECATIONS
-
-                window->priv->playing = FALSE;
-            }
 
             rstto_main_activate_view_menu_actions (window, FALSE);
             rstto_main_activate_popup_menu_actions (window, FALSE);
@@ -1942,42 +1861,10 @@ rstto_main_window_update_buttons (RsttoMainWindow *window)
 
             rstto_main_activate_file_menu_actions (window, TRUE);
             rstto_main_activate_go_menu_actions (window, FALSE);
-
-            G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-            gtk_action_set_sensitive (window->priv->play_action, FALSE);
-            gtk_action_set_sensitive (window->priv->pause_action, FALSE);
-            G_GNUC_END_IGNORE_DEPRECATIONS
             gtk_widget_set_sensitive (window->priv->forward, FALSE);
             gtk_widget_set_sensitive (window->priv->back, FALSE);
 
-            /* Stop the slideshow if only one image is opened */
-            if (window->priv->playing)
-            {
-                G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-                gtk_ui_manager_add_ui (
-                    window->priv->ui_manager,
-                    window->priv->play_merge_id,
-                    "/main-menu/go-menu/placeholder-slideshow",
-                    "play",
-                    "play",
-                    GTK_UI_MANAGER_MENUITEM,
-                    FALSE);
-                gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->pause_merge_id);
 
-                gtk_ui_manager_add_ui (
-                    window->priv->ui_manager,
-                    window->priv->toolbar_play_merge_id,
-                    "/main-toolbar/placeholder-slideshow",
-                    "play",
-                    "play",
-                    GTK_UI_MANAGER_TOOLITEM,
-                    FALSE);
-
-                gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_pause_merge_id);
-                G_GNUC_END_IGNORE_DEPRECATIONS
-
-                window->priv->playing = FALSE;
-            }
 
             rstto_main_activate_view_menu_actions (window, TRUE);
             rstto_main_activate_popup_menu_actions (window, TRUE);
@@ -2011,11 +1898,6 @@ rstto_main_window_update_buttons (RsttoMainWindow *window)
 
             rstto_main_activate_file_menu_actions (window, TRUE);
             rstto_main_activate_go_menu_actions (window, TRUE);
-
-            G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-            gtk_action_set_sensitive (window->priv->play_action, TRUE);
-            gtk_action_set_sensitive (window->priv->pause_action, TRUE);
-            G_GNUC_END_IGNORE_DEPRECATIONS
             gtk_widget_set_sensitive (window->priv->forward, rstto_image_list_iter_has_next (window->priv->iter) ? TRUE : FALSE);
             gtk_widget_set_sensitive (window->priv->back, rstto_image_list_iter_has_previous (window->priv->iter) ? TRUE : FALSE);
 
@@ -2025,34 +1907,7 @@ rstto_main_window_update_buttons (RsttoMainWindow *window)
             break;
     }
 
-    if (window->priv->playing)
-    {
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-        gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_play_merge_id);
-        gtk_ui_manager_add_ui (
-            window->priv->ui_manager,
-            window->priv->toolbar_pause_merge_id,
-            "/main-toolbar/placeholder-slideshow",
-            "pause",
-            "pause",
-            GTK_UI_MANAGER_TOOLITEM,
-            FALSE);
-        G_GNUC_END_IGNORE_DEPRECATIONS
-    }
-    else
-    {
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-        gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_pause_merge_id);
-        gtk_ui_manager_add_ui (
-            window->priv->ui_manager,
-            window->priv->toolbar_play_merge_id,
-            "/main-toolbar/placeholder-slideshow",
-            "play",
-            "play",
-            GTK_UI_MANAGER_TOOLITEM,
-            FALSE);
-        G_GNUC_END_IGNORE_DEPRECATIONS
-    }
+
 
     if (gtk_widget_get_visible (GTK_WIDGET (window)))
     {
@@ -2565,37 +2420,29 @@ cb_rstto_main_window_motion_notify_event (RsttoMainWindow *window,
 }
 
 static gboolean
-cb_rstto_main_window_image_viewer_scroll_event (GtkWidget *widget,
-                                                GdkEventScroll *event,
+cb_rstto_main_window_image_viewer_button_press_event (GtkWidget *widget,
+                                                      GdkEventButton *event,
                                                 gpointer user_data)
 {
     RsttoMainWindow *window = user_data;
-    gboolean ret = FALSE;
-
-    /*
-     * - scroll through images with scroll
-     * - pan across current image with shift + scroll
-     * - zoom on current image with ctrl + scroll
+    /* Leave wheel events to the image viewer (Ctrl: zoom) and its
+     * GtkScrolledWindow parent (wheel: vertical, Shift+wheel: horizontal).
+     * Standard mouse Back/Forward buttons navigate between images.
      */
-    if (!(event->state & (GDK_CONTROL_MASK)) && !(event->state & (GDK_SHIFT_MASK)))
+    if (event->type != GDK_BUTTON_PRESS)
+        return FALSE;
+
+    switch (event->button)
     {
-        switch (event->direction)
-        {
-            case GDK_SCROLL_UP:
-            case GDK_SCROLL_LEFT:
-                rstto_main_window_select_valid_image (window, PREVIOUS);
-                break;
-            case GDK_SCROLL_DOWN:
-            case GDK_SCROLL_RIGHT:
-                rstto_main_window_select_valid_image (window, NEXT);
-                break;
-            case GDK_SCROLL_SMOOTH:
-                /* TODO */
-                break;
-        }
-        ret = TRUE; /* don't call other callbacks */
+        case 8:
+            rstto_main_window_select_valid_image (window, PREVIOUS);
+            return TRUE;
+        case 9:
+            rstto_main_window_select_valid_image (window, NEXT);
+            return TRUE;
+        default:
+            return FALSE;
     }
-    return ret;
 }
 
 static gboolean
@@ -2656,101 +2503,11 @@ cb_rstto_main_window_hide_fs_mouse_cursor_timeout_destroy (gpointer user_data)
     RSTTO_MAIN_WINDOW (user_data)->priv->hide_fs_mouse_cursor_timeout_id = 0;
 }
 
-/**
- * cb_rstto_main_window_play:
- * @widget:
- * @window:
- *
- * Remove the play button from the menu, and add the pause button.
- *
- */
-static void
-cb_rstto_main_window_play (GtkWidget *widget,
-                           RsttoMainWindow *window)
-{
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    gtk_ui_manager_add_ui (window->priv->ui_manager,
-                           window->priv->pause_merge_id,
-                           "/main-menu/go-menu/placeholder-slideshow",
-                           "pause",
-                           "pause",
-                           GTK_UI_MANAGER_MENUITEM,
-                           FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->play_merge_id);
 
-    gtk_ui_manager_add_ui (
-        window->priv->ui_manager,
-        window->priv->toolbar_pause_merge_id,
-        "/main-toolbar/placeholder-slideshow",
-        "pause",
-        "pause",
-        GTK_UI_MANAGER_TOOLITEM,
-        FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_play_merge_id);
-    G_GNUC_END_IGNORE_DEPRECATIONS
 
-    rstto_main_window_play_slideshow (window);
-}
 
-/**
- * cb_rstto_main_window_pause:
- * @widget:
- * @window:
- *
- * Remove the pause button from the menu, and add the play button.
- *
- */
-static void
-cb_rstto_main_window_pause (GtkWidget *widget,
-                            RsttoMainWindow *window)
-{
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    gtk_ui_manager_add_ui (window->priv->ui_manager,
-                           window->priv->play_merge_id,
-                           "/main-menu/go-menu/placeholder-slideshow",
-                           "play",
-                           "play",
-                           GTK_UI_MANAGER_MENUITEM,
-                           FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->pause_merge_id);
 
-    gtk_ui_manager_add_ui (
-        window->priv->ui_manager,
-        window->priv->toolbar_play_merge_id,
-        "/main-toolbar/placeholder-slideshow",
-        "play",
-        "play",
-        GTK_UI_MANAGER_TOOLITEM,
-        FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_pause_merge_id);
-    G_GNUC_END_IGNORE_DEPRECATIONS
 
-    window->priv->playing = FALSE;
-}
-
-/**
- * cb_rstto_main_window_play_slideshow:
- * @window:
- *
- */
-static gboolean
-cb_rstto_main_window_play_slideshow (gpointer user_data)
-{
-    RsttoMainWindow *window = user_data;
-
-    if (window->priv->playing)
-    {
-        /* Check if we could navigate forward, if not, wrapping is
-         * disabled and we should force the iter to position 0
-         */
-        if (!rstto_main_window_select_valid_image (window, NEXT))
-        {
-            rstto_main_window_select_valid_image (window, FIRST);
-        }
-    }
-
-    return window->priv->playing;
-}
 
 /**
  * rstto_main_window_fullscreen:
@@ -4409,40 +4166,7 @@ cb_rstto_desktop_type_changed (GObject *object,
 }
 
 
-gboolean
-rstto_main_window_play_slideshow (RsttoMainWindow *window)
-{
-    guint timeout;
 
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    gtk_ui_manager_add_ui (window->priv->ui_manager,
-                           window->priv->pause_merge_id,
-                           "/main-menu/go-menu/placeholder-slideshow",
-                           "pause",
-                           "pause",
-                           GTK_UI_MANAGER_MENUITEM,
-                           FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->play_merge_id);
-
-    gtk_ui_manager_add_ui (
-        window->priv->ui_manager,
-        window->priv->toolbar_pause_merge_id,
-        "/file-toolbar/placeholder-slideshow",
-        "pause",
-        "pause",
-        GTK_UI_MANAGER_TOOLITEM,
-        FALSE);
-    gtk_ui_manager_remove_ui (window->priv->ui_manager, window->priv->toolbar_play_merge_id);
-    G_GNUC_END_IGNORE_DEPRECATIONS
-
-    g_object_get (window->priv->settings_manager, "slideshow-timeout", &timeout, NULL);
-
-    window->priv->playing = TRUE;
-    g_timeout_add (timeout * 1000, cb_rstto_main_window_play_slideshow,
-                   rstto_util_source_autoremove (window));
-
-    return TRUE;
-}
 
 static void
 cb_icon_bar_selection_changed (RsttoIconBar *icon_bar,

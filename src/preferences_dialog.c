@@ -65,9 +65,6 @@ cb_maximize_on_startup_check_button_toggled (GtkToggleButton *button,
 static void
 cb_choose_desktop_combo_box_changed (GtkComboBox *combo_box,
                                      gpointer user_data);
-static void
-cb_slideshow_timeout_value_changed (GtkRange *range,
-                                    gpointer user_data);
 
 
 
@@ -92,11 +89,6 @@ struct _RsttoPreferencesDialogPrivate
         GtkWidget *enable_smoothing_check_button;
     } display_tab;
 
-    struct
-    {
-        GtkWidget *timeout_vbox;
-        GtkWidget *timeout_frame;
-    } slideshow_tab;
 
     struct
     {
@@ -169,9 +161,7 @@ G_DEFINE_TYPE_WITH_PRIVATE (RsttoPreferencesDialog, rstto_preferences_dialog, GT
  *
  *      thumbnails_frame
  *
- *   configure_slideshow_tab
  *
- *      slideshow_timeout_frame
  *
  *   configure_control_tab
  *
@@ -190,7 +180,6 @@ rstto_preferences_dialog_init (RsttoPreferencesDialog *dialog)
 
     gboolean bool_invert_zoom_direction;
     gboolean bool_bgcolor_override;
-    guint uint_slideshow_timeout;
     gboolean bool_hide_thumbnails_fullscreen;
     guint uint_hide_mouse_cursor_fullscreen_timeout;
     gboolean bool_wrap_images;
@@ -201,13 +190,10 @@ rstto_preferences_dialog_init (RsttoPreferencesDialog *dialog)
     gchar *str_desktop_type = NULL;
 
     GdkRGBA *bgcolor;
-    GtkWidget *timeout_lbl, *timeout_hscale;
     GtkWidget *display_main_vbox;
     GtkWidget *display_main_lbl;
     GtkWidget *fullscreen_main_vbox;
     GtkWidget *fullscreen_main_lbl;
-    GtkWidget *slideshow_main_vbox;
-    GtkWidget *slideshow_main_lbl;
     GtkWidget *control_main_vbox;
     GtkWidget *control_main_lbl;
     GtkWidget *behaviour_main_vbox;
@@ -230,7 +216,6 @@ rstto_preferences_dialog_init (RsttoPreferencesDialog *dialog)
                   "invert-zoom-direction", &bool_invert_zoom_direction,
                   "bgcolor-override", &bool_bgcolor_override,
                   "bgcolor", &bgcolor,
-                  "slideshow-timeout", &uint_slideshow_timeout,
                   "hide-thumbnails-fullscreen", &bool_hide_thumbnails_fullscreen,
                   "hide-mouse-cursor-fullscreen-timeout", &uint_hide_mouse_cursor_fullscreen_timeout,
                   "maximize-on-startup", &bool_maximize_on_startup,
@@ -378,32 +363,6 @@ rstto_preferences_dialog_init (RsttoPreferencesDialog *dialog)
                       G_CALLBACK (cb_show_clock_check_button_toggled), dialog);
     g_signal_connect (dialog->priv->fullscreen_tab.cursor_timeout_button, "value-changed",
                       G_CALLBACK (cb_cursor_timeout_button_value_changed), dialog);
-
-    /*
-     * Slideshow tab
-     */
-    slideshow_main_vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-    slideshow_main_lbl = gtk_label_new (_("Slideshow"));
-    gtk_notebook_append_page (GTK_NOTEBOOK (notebook), slideshow_main_vbox, slideshow_main_lbl);
-
-    dialog->priv->slideshow_tab.timeout_vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-    dialog->priv->slideshow_tab.timeout_frame = xfce_gtk_frame_box_new_with_content (_("Timeout"), dialog->priv->slideshow_tab.timeout_vbox);
-    gtk_box_pack_start (GTK_BOX (slideshow_main_vbox), dialog->priv->slideshow_tab.timeout_frame, FALSE, FALSE, 0);
-
-    timeout_lbl = gtk_label_new (_("The time period an individual image is displayed during a slideshow (in seconds)"));
-    timeout_hscale = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL, 1, 60, 1);
-    gtk_label_set_line_wrap (GTK_LABEL (timeout_lbl), TRUE);
-    gtk_label_set_max_width_chars (GTK_LABEL (timeout_lbl), MAX_WIDTH_CHARS);
-    gtk_label_set_xalign (GTK_LABEL (timeout_lbl), XALIGN);
-    gtk_label_set_yalign (GTK_LABEL (timeout_lbl), YALIGN);
-
-    gtk_box_pack_start (GTK_BOX (dialog->priv->slideshow_tab.timeout_vbox), timeout_lbl, TRUE, TRUE, 0);
-    gtk_box_pack_start (GTK_BOX (dialog->priv->slideshow_tab.timeout_vbox), timeout_hscale, FALSE, TRUE, 0);
-
-    gtk_range_set_value (GTK_RANGE (timeout_hscale), uint_slideshow_timeout);
-
-    g_signal_connect (timeout_hscale, "value-changed",
-                      G_CALLBACK (cb_slideshow_timeout_value_changed), dialog);
 
     control_main_vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
     control_main_lbl = gtk_label_new (_("Control"));
@@ -679,39 +638,7 @@ cb_invert_zoom_direction_check_button_toggled (GtkToggleButton *button,
     rstto_settings_set_boolean_property (dialog->priv->settings, "invert-zoom-direction", invert_zoom);
 }
 
-/**
- * cb_slideshow_timeout_value_changed:
- * @range:     The slider the user moved.
- * @user_data: The user-data provided when connecting the
- *             callback-function, the preferences-dialog.
- *
- *
- * This function is called when a user changes the position of the
- * 'slideshow-timeout' slider. This function then sets the right
- * property in the ristretto settings container.
- *
- * When this property is changed, the time between switching
- * images when running a slideshow is changed.
- *
- *
- *   value = range_get_value ()
- *
- *   set_property ("slideshow-timeout", value);
- */
-static void
-cb_slideshow_timeout_value_changed (GtkRange *range,
-                                    gpointer user_data)
-{
-    /* Variable Section */
 
-    RsttoPreferencesDialog *dialog = user_data;
-    guint slideshow_timeout = gtk_range_get_value (range);
-
-
-    /* Code Section */
-
-    rstto_settings_set_uint_property (dialog->priv->settings, "slideshow-timeout", slideshow_timeout);
-}
 
 /**
  * cb_hide_thumbnails_fullscreen_check_button_toggled:

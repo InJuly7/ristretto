@@ -84,8 +84,6 @@
             <menuitem action="forward"/>
             <menuitem action="first"/>
             <menuitem action="last"/>
-            <separator/>
-            <placeholder name="placeholder-slideshow" />
         </menu>
         <menu action="help-menu">
             <menuitem action="contents"/>
@@ -140,7 +138,6 @@
         <toolitem action="edit"/>
         <separator name="separator-1"/>
         <toolitem action="back"/>
-        <placeholder name="placeholder-slideshow" />
         <toolitem action="forward"/>
         <separator name="separator-2"/>
         <toolitem action="zoom-in"/>

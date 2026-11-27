@@ -29,7 +29,6 @@
 
 gboolean version = FALSE;
 gboolean start_fullscreen = FALSE;
-gboolean start_slideshow = FALSE;
 gboolean show_settings = FALSE;
 
 
@@ -45,9 +44,6 @@ static GOptionEntry entries[] = {
       NULL },
     { "fullscreen", 'f', G_OPTION_FLAG_IN_MAIN, G_OPTION_ARG_NONE, &start_fullscreen,
       N_ ("Start in fullscreen mode"),
-      NULL },
-    { "slideshow", 's', G_OPTION_FLAG_IN_MAIN, G_OPTION_ARG_NONE, &start_slideshow,
-      N_ ("Start a slideshow"),
       NULL },
     { "settings", 'S', G_OPTION_FLAG_IN_MAIN, G_OPTION_ARG_NONE, &show_settings,
       N_ ("Show settings dialog"),
@@ -184,8 +180,6 @@ cb_rstto_open_files (gpointer user_data)
     rstto_main_window_open (rof->window, files);
     g_slist_free_full (files, g_object_unref);
 
-    if (start_slideshow)
-        rstto_main_window_play_slideshow (rof->window);
 
     return FALSE;
 }

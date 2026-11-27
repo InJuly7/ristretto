@@ -75,8 +75,6 @@ void
 rstto_main_window_open (RsttoMainWindow *window,
                         GSList *files);
 
-gboolean
-rstto_main_window_play_slideshow (RsttoMainWindow *window);
 
 void
 rstto_main_window_fullscreen (GtkWidget *widget,
