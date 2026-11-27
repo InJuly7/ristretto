@@ -1,3 +1,38 @@
+--- a/src/image_viewer.c
++++ b/src/image_viewer.c
+@@ -42,7 +42,7 @@
+ 
+ #define BACKGROUND_ICON_SIZE 128
+ 
+-#define MAX_OVER_VISIBLE 1.5
++#define MAX_ZOOM_SCALE 1.75
+ #define MIN_VIEW_PERCENT 0.1
+ #define RSTTO_LINE_WIDTH 1.0
+ 
+@@ -645,7 +645,7 @@
+ {
+     RsttoScale default_zoom;
+     GtkAllocation allocation;
+-    gdouble h_scale, v_scale, max_scale;
++    gdouble h_scale, v_scale;
+     gboolean auto_scale = RSTTO_SCALE_NONE;
+ 
+     /* no usable image, no scale change (avoids in particular priv->file == NULL below) */
+@@ -713,12 +713,8 @@
+     }
+     else
+     {
+-        /* maximum scale depends on the sizes of the display area and the image */
+-        max_scale = MAX (1.0,
+-                         MAX_OVER_VISIBLE
+-                             * MAX (allocation.width, allocation.height)
+-                             / MIN (viewer->priv->image_width, viewer->priv->image_height));
+-        scale = MIN (scale, max_scale);
++        /* Allow explicit zoom up to 175%, independent of image/window size. */
++        scale = MIN (scale, MAX_ZOOM_SCALE);
+     }
+ 
+     viewer->priv->auto_scale = auto_scale;
 --- a/src/main.c
 +++ b/src/main.c
 @@ -29,7 +29,6 @@
