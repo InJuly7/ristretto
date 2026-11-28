@@ -26,9 +26,10 @@ make -C src -j4
 生成的程序是 `src/ristretto`。本机已经安装了 Ristretto 的运行依赖、图标和翻译文件，可以将程序作为独立定制版安装：
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-install -m 755 src/ristretto "$HOME/.local/bin/ristretto-custom"
+./install-local.sh
 ```
+
+安装脚本同时安装应用图标和 KDE 启动器，并刷新桌面缓存；应用菜单名称为“Ristretto（定制版）”。也可用 `./install-local.sh /path/to/compiled/ristretto` 指定已编译的程序。
 
 该方式不覆盖系统的 `/usr/bin/ristretto`。建议使用不含空格的源码路径。
 
